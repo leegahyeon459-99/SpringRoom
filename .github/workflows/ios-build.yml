@@ -16,6 +16,10 @@ jobs:
           set -o pipefail
           find ios \( -name '*.sh' -o -name 'usymtool*' -o -ipath '*il2cpp/build/deploy*' \) -type f -exec chmod +x {} +
           cd ios
+          D="$(dirname "$(find "$(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain/usr/lib" -path '*iphoneos*' -name 'libswiftCompatibility51.a' | head -1)")"
+          echo "Swift: $D" && test -f "$D/libswiftCompatibility51.a"
+          sed -i '' "s#\"\$(PROJECT_DIR)/Libraries\",#\"$D\", \"\$(PROJECT_DIR)/Libraries\",#" Unity-iPhone.xcodeproj/project.pbxproj
+          test "$(grep -c "XcodeDefault.xctoolchain" Unity-iPhone.xcodeproj/project.pbxproj)" -ge 4
           xcodebuild -version
           xcodebuild -project Unity-iPhone.xcodeproj -scheme Unity-iPhone -configuration Release -sdk iphoneos -derivedDataPath ../dd CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build > ../log.txt 2>&1 || { grep -nE "error:|Permission denied|fatal|failed" ../log.txt | head -40; echo ----; tail -40 ../log.txt; exit 1; }
       - name: ipa로 묶기
