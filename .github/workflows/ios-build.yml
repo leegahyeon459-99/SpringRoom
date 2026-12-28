@@ -1,0 +1,26 @@
+name: iPhone 앱 만들기
+on: { workflow_dispatch: {} }
+permissions: { contents: read }
+jobs:
+  ipa:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - name: 올려둔 ios.zip 가져오기
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release download --repo "$GITHUB_REPOSITORY" --pattern ios.zip
+          unzip -q ios.zip && ls ios
+      - name: Xcode로 컴파일 (서명은 나중에 노트북에서)
+        run: |
+          set -o pipefail
+          find ios \( -name '*.sh' -o -name 'usymtool*' -o -path '*il2cpp/build/deploy*' \) -type f -exec chmod +x {} +
+          cd ios
+          xcodebuild -version
+          xcodebuild -project Unity-iPhone.xcodeproj -scheme Unity-iPhone -configuration Release -sdk iphoneos -derivedDataPath ../dd CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build | tail -60
+      - name: ipa로 묶기
+        run: |
+          mkdir Payload && cp -R dd/Build/Products/Release-iphoneos/*.app Payload/
+          zip -qry SpringRoom.ipa Payload && ls -lh SpringRoom.ipa
+      - uses: actions/upload-artifact@v4
+        with: { name: SpringRoom-ipa, path: SpringRoom.ipa, retention-days: 5 }
